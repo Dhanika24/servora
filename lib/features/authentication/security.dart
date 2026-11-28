@@ -1,3 +1,4 @@
+
 part of '../../main.dart';
 
 class AccountSecurity extends StatefulWidget {
@@ -117,7 +118,14 @@ class _AccountSecurityState extends State<AccountSecurity> {
       }
     }
 
-    setState(() => busy = true);
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      busy = true;
+      showCurrent = false;
+      showNew = false;
+      showConfirm = false;
+    });
 
     try {
       final credential = EmailAuthProvider.credential(
@@ -204,7 +212,8 @@ class _AccountSecurityState extends State<AccountSecurity> {
         labelText: label,
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
-          onPressed: toggle,
+          tooltip: visible ? 'Hide password' : 'Show password',
+          onPressed: busy ? null : toggle,
           icon: Icon(
             visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           ),
