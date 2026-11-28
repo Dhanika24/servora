@@ -1,3 +1,4 @@
+
 part of '../../main.dart';
 
 class AccountSettings extends StatelessWidget {
@@ -653,6 +654,8 @@ class _EditDisplayNameState extends State<EditDisplayName> {
   Future<void> saveName() async {
     if (busy) return;
 
+    FocusScope.of(context).unfocus();
+
     setState(() => busy = true);
 
     try {
@@ -668,7 +671,7 @@ class _EditDisplayNameState extends State<EditDisplayName> {
 
       final providerRef = db.collection('providers').doc(userId);
 
-      await db.runTransaction((transaction) async {
+      final changed = await db.runTransaction<bool>((transaction) async {
         final memberSnapshot = await transaction.get(memberRef);
 
         final member = memberSnapshot.data();
@@ -681,6 +684,16 @@ class _EditDisplayNameState extends State<EditDisplayName> {
             ? await transaction.get(providerRef)
             : null;
 
+        final memberMatches = member['name'] == name;
+
+        final providerMatches = providerSnapshot == null ||
+            !providerSnapshot.exists ||
+            providerSnapshot.data()?['name'] == name;
+
+        if (memberMatches && providerMatches) {
+          return false;
+        }
+
         transaction.update(memberRef, {
           'name': name,
         });
@@ -690,12 +703,18 @@ class _EditDisplayNameState extends State<EditDisplayName> {
             'name': name,
           });
         }
+
+        return true;
       });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully.'),
+          SnackBar(
+            content: Text(
+              changed
+                  ? 'Profile updated successfully.'
+                  : 'No changes to save.',
+            ),
           ),
         );
 
@@ -738,10 +757,12 @@ class _EditDisplayNameState extends State<EditDisplayName> {
         enabled: !busy,
         maxLength: 80,
         textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
         decoration: const InputDecoration(
           labelText: 'Display name',
           prefixIcon: Icon(Icons.person_outline),
         ),
+        onSubmitted: (_) => saveName(),
       ),
       const Text(
         'Your updated name will be used for future '
