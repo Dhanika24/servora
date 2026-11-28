@@ -1,3 +1,4 @@
+
 part of '../../main.dart';
 
 String normalizePhone(String input) {
@@ -134,6 +135,15 @@ class _Login extends State<Login> {
       return;
     }
 
+    if (signup && password.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Use a password with at least 8 characters.'),
+        ),
+      );
+      return;
+    }
+
     FocusScope.of(context).unfocus();
     setState(() => busy = true);
 
@@ -200,6 +210,7 @@ class _Login extends State<Login> {
               ],
               decoration: InputDecoration(
                 labelText: 'Password',
+                helperText: signup ? 'At least 8 characters' : null,
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   tooltip: hidePassword ? 'Show password' : 'Hide password',
