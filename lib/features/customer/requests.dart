@@ -15,6 +15,80 @@ class _Editor extends State<Editor> {
   bool busy = false;
   final ctrls = <String, TextEditingController>{};
 
+  static const requestTextLimits = <String, int>{
+    'title': 100,
+    'description': 500,
+    'area': 80,
+  };
+
+  static const requestFieldLabels = <String, String>{
+    'title': 'task title',
+    'description': 'description',
+    'area': 'service area',
+    'budget': 'budget',
+    'lat': 'latitude',
+    'lng': 'longitude',
+  };
+
+  final editedRequestFields = <String>{};
+
+  bool get isRequestMode => widget.mode == 'post' || widget.mode == 'emergency';
+
+  bool validRequestNumber(
+    dynamic value,
+    num minimum,
+    num maximum,
+  ) {
+    return value is num &&
+        value.isFinite &&
+        value >= minimum &&
+        value <= maximum;
+  }
+
+  String? requestFieldError(String key) {
+    final limit = requestTextLimits[key];
+
+    if (limit != null) {
+      final text = (d[key] ?? '').toString().trim();
+      final label = requestFieldLabels[key]!;
+
+      if (text.isEmpty) {
+        return 'Enter a valid $label.';
+      }
+
+      if (text.length > limit) {
+        return 'Maximum $limit characters allowed.';
+      }
+
+      return null;
+    }
+
+    switch (key) {
+      case 'budget':
+        return validRequestNumber(d[key], 1, 100000000)
+            ? null
+            : 'Enter a budget between LKR 1 and 100,000,000.';
+      case 'lat':
+        return validRequestNumber(d[key], -90, 90)
+            ? null
+            : 'Enter a latitude between -90 and 90.';
+      case 'lng':
+        return validRequestNumber(d[key], -180, 180)
+            ? null
+            : 'Enter a longitude between -180 and 180.';
+      default:
+        return null;
+    }
+  }
+
+  List<String> get requestIssues {
+    return [
+      if (!categories.contains(d['category'])) 'service category',
+      for (final entry in requestFieldLabels.entries)
+        if (requestFieldError(entry.key) != null) entry.value,
+    ];
+  }
+
   bool get reviewReady {
     final rating = d['stars'];
     final feedback = (d['feedback'] ?? '').toString().trim();
@@ -66,8 +140,37 @@ class _Editor extends State<Editor> {
     );
 
     final reviewFeedback = widget.mode == 'review' && key == 'feedback';
-
     final feedbackLength = reviewFeedback ? ctrl.text.trim().length : 0;
+    final requestField = isRequestMode && requestFieldLabels.containsKey(key);
+    final requestLimit = requestField ? requestTextLimits[key] : null;
+    final requestLength = ctrl.text.trim().length;
+
+    String? helperText;
+    String? counterText;
+    String? errorText;
+
+    if (reviewFeedback) {
+      helperText = 'Required. Maximum 500 characters.';
+      counterText = '$feedbackLength/500';
+      if (feedbackLength > 500) {
+        errorText = 'Feedback cannot exceed 500 characters.';
+      }
+    } else if (requestField) {
+      if (requestLimit != null) {
+        helperText = 'Required. Maximum $requestLimit characters.';
+        counterText = '$requestLength/$requestLimit';
+      } else {
+        helperText = switch (key) {
+          'budget' => 'Required. LKR 1 to 100,000,000.',
+          'lat' => 'Valid range: -90 to 90.',
+          'lng' => 'Valid range: -180 to 180.',
+          _ => null,
+        };
+      }
+      if (editedRequestFields.contains(key) || ctrl.text.isNotEmpty) {
+        errorText = requestFieldError(key);
+      }
+    }
 
     return TextField(
       controller: ctrl,
@@ -89,16 +192,21 @@ class _Editor extends State<Editor> {
         hintText: hint,
         alignLabelWithHint: lines > 1,
         prefixIcon: icon == null ? null : Icon(icon),
-        helperText: reviewFeedback ? 'Required. Maximum 500 characters.' : null,
-        counterText: reviewFeedback ? '$feedbackLength/500' : null,
-        errorText: reviewFeedback && feedbackLength > 500
-            ? 'Feedback cannot exceed 500 characters.'
-            : null,
+        helperText: helperText,
+        helperMaxLines: requestField ? 3 : null,
+        counterText: counterText,
+        errorText: errorText,
+        errorMaxLines: requestField ? 3 : null,
       ),
       onChanged: (v) {
         final value = number ? num.tryParse(v) : v;
 
-        if (key == 'lat' || key == 'lng' || reviewFeedback) {
+        if (requestField) {
+          setState(() {
+            editedRequestFields.add(key);
+            d[key] = value;
+          });
+        } else if (key == 'lat' || key == 'lng' || reviewFeedback) {
           setState(() => d[key] = value);
         } else {
           d[key] = value;
@@ -609,6 +717,9 @@ class _Editor extends State<Editor> {
     final post = mode == 'post' || mode == 'emergency';
     final profile = mode == 'profile';
 
+    final missingRequestFields = post ? requestIssues : const <String>[];
+    final requestReady = missingRequestFields.isEmpty;
+
     final title = switch (mode) {
       'post' => 'Request a service',
       'emergency' => 'Emergency mechanic',
@@ -823,9 +934,53 @@ class _Editor extends State<Editor> {
                 ),
           ),
       ],
+      if (post && !busy)
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  requestReady
+                      ? Icons.check_circle_outline
+                      : Icons.info_outline,
+                  color: requestReady
+                      ? Colors.green.shade700
+                      : Theme.of(c).colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        requestReady
+                            ? 'Request ready to submit'
+                            : 'Complete your request',
+                        style: Theme.of(c).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        requestReady
+                            ? 'All required request information is valid.'
+                            : 'Complete or correct: '
+                                '${missingRequestFields.join(', ')}.',
+                        style: Theme.of(c).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       const SizedBox(height: 6),
       FilledButton.icon(
-        onPressed: busy || (mode == 'review' && !reviewReady)
+        onPressed: busy ||
+                (mode == 'review' && !reviewReady) ||
+                (post && !requestReady)
             ? null
             : () => run(() async {
                   FocusScope.of(c).unfocus();
