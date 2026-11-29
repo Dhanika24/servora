@@ -213,6 +213,121 @@ class _ServoraJobHeader extends StatelessWidget {
   }
 }
 
+/// Explains the next step without exposing new job actions or changing status.
+class CustomerJobStatusGuidance extends StatelessWidget {
+  final String status;
+  final bool isFromCache;
+
+  const CustomerJobStatusGuidance({
+    required this.status,
+    this.isFromCache = false,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (title, message, icon) = switch (status) {
+      'open' => (
+          'Review incoming quotations',
+          'Compare available quotations before choosing a provider.',
+          Icons.request_quote_outlined,
+        ),
+      'booked' => (
+          'Booking confirmed',
+          'Wait for your provider to start the job. Contact them if needed.',
+          Icons.handshake_outlined,
+        ),
+      'in progress' => (
+          'Track your service',
+          'Your provider is working on the request. Check the timeline for updates.',
+          Icons.schedule_rounded,
+        ),
+      'awaiting review' => (
+          'Review the completed work',
+          'Check the work summary and any result photograph before using '
+              'Confirm and review.',
+          Icons.rate_review_outlined,
+        ),
+      'completed' => (
+          'Service completed',
+          'You can view your completed work summary and submitted review below.',
+          Icons.check_circle_outline,
+        ),
+      _ => (
+          'Job status unavailable',
+          'The current stage could not be determined. Check again for updates.',
+          Icons.info_outline,
+        ),
+    };
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isFromCache) ...[
+              const Text(
+                'Showing saved job details. Status and available actions '
+                'may have changed.',
+              ),
+              const Divider(height: 24),
+            ],
+            _servoraJobHeading(context, icon, 'Your next step'),
+            const SizedBox(height: 12),
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Displays a stored rating without assuming that every record has valid stars.
+class JobReviewRating extends StatelessWidget {
+  final Object? stars;
+
+  const JobReviewRating({required this.stars, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final value = stars;
+    if (value is! num ||
+        !value.isFinite ||
+        value < 1 ||
+        value > 5 ||
+        value != value.round()) {
+      return const Text('Rating unavailable.');
+    }
+
+    final rating = value.toInt();
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 8,
+      children: [
+        for (int i = 0; i < 5; i++)
+          Icon(
+            i < rating ? Icons.star : Icons.star_border,
+            color: Colors.amber,
+          ),
+        const SizedBox(width: 8),
+        Text('$rating/5'),
+      ],
+    );
+  }
+}
+
 class Job extends StatelessWidget {
   final String id;
 
@@ -363,6 +478,7 @@ class Job extends StatelessWidget {
       key: ValueKey('job/$userId/$id'),
       path: ref.path,
       userId: userId,
+      includeMetadataChanges: true,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return page('Service request', [
@@ -376,11 +492,18 @@ class Job extends StatelessWidget {
           ]);
         }
 
-        final job = snapshot.data!.data();
+        final document = snapshot.data!;
+        final job = document.data();
+        final cached = document.metadata.isFromCache;
 
         if (job == null) {
           return page('Service request', [
-            const Text('Service request not found.'),
+            Text(
+              cached
+                  ? 'No saved job details. Connect to the internet to check '
+                      'whether this request is available.'
+                  : 'Service request not found.',
+            ),
           ]);
         }
 
@@ -390,6 +513,11 @@ class Job extends StatelessWidget {
 
         return page('Job details', [
           _ServoraJobHeader(job: job),
+          if (owner)
+            CustomerJobStatusGuidance(
+              status: status,
+              isFromCache: cached,
+            ),
           photoView(
             job['photo'],
             accessRevision: (
@@ -655,24 +783,13 @@ class Job extends StatelessWidget {
                     _servoraJobHeading(
                         context, Icons.star_outline_rounded, 'Customer review'),
                     const SizedBox(height: 10),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      runSpacing: 8,
-                      children: [
-                        for (int i = 0; i < 5; i++)
-                          Icon(
-                            i < (job['stars'] as num).toInt()
-                                ? Icons.star
-                                : Icons.star_border,
-                            color: Colors.amber,
-                          ),
-                        const SizedBox(width: 8),
-                        Text('${job['stars']}/5'),
-                      ],
-                    ),
+                    JobReviewRating(stars: job['stars']),
                     const SizedBox(height: 10),
-                    Text(job['feedback'].toString()),
+                    Text(
+                      job['feedback']?.toString().trim().isNotEmpty == true
+                          ? job['feedback'].toString()
+                          : 'Feedback unavailable.',
+                    ),
                     const Divider(height: 24),
                     Text(
                       'Service charge: ${servoraMoney(job['serviceCharge'])} '
