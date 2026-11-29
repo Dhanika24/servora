@@ -33,7 +33,7 @@ Plumbing · Electrical · Painting · Carpentry · Masonry · Gardening · Clean
 | Explore personalized provider recommendations | Manage assigned jobs and availability |
 | Track job progress and service history | Showcase completed work in a portfolio |
 | Review completed services | Track rewards, ranks and estimated earnings |
-| Request emergency mechanic assistance | Manage service categories and rates |
+| Manage personal account and preferences | Manage service categories and rates |
 
 Additional features include role-specific dashboards, light and dark themes, account recovery, GPS-assisted location entry, in-app activity notifications and phone or WhatsApp contact options.
 
@@ -78,7 +78,6 @@ Earnings and service charges are recorded estimates; Servora does not currently 
 | Media | Image Picker |
 | External communication | URL Launcher |
 | Local preferences | Shared Preferences |
-| Testing | Flutter Test, Firebase Emulator Suite |
 
 ## Architecture
 
@@ -110,7 +109,7 @@ servora/
 │   ├── strategies/      # Recommendation strategies
 │   ├── firebase_options.dart
 │   └── main.dart
-├── test/                # Automated Flutter tests
+├── test/                # Test suite
 ├── firebase.json
 ├── firestore.rules
 └── pubspec.yaml
@@ -118,87 +117,31 @@ servora/
 
 ## Getting started
 
-### Prerequisites
-
-- Flutter SDK with a compatible Dart SDK (Dart >= 3.6.0 and < 4.0.0)
-- Git
-- Android SDK and a compatible JDK (Java 17 for the documented Android build environment)
-- An Android emulator or physical Android device with USB debugging enabled
-- Firebase project access or a separate development Firebase project
-
-### Installation
+Install Flutter, Git, the Android SDK and a compatible JDK (Java 17). Connect an Android device or start an emulator.
 
 ```bash
 git clone -b development https://github.com/Dhanika24/servora.git
 cd servora
-flutter doctor
 flutter pub get
-```
-
-### Firebase configuration
-
-To use a separate Firebase project:
-
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Enable Email/Password authentication and create a Cloud Firestore database.
-3. Install the Firebase CLI and FlutterFire CLI, then configure the Android application:
-
-```bash
-firebase login
-dart pub global activate flutterfire_cli
-flutterfire configure
-```
-
-Review and deploy the repository's Firestore security rules to your own development project before testing database operations. Do not deploy configuration or rules to a shared Firebase project without authorization. Keep service-account keys and signing credentials out of version control.
-
-### Run the app
-
-```bash
-flutter devices
 flutter run
 ```
 
-## Build an Android APK
-
-```bash
-flutter build apk --release
-```
-
-Output: `build/app/outputs/flutter-apk/app-release.apk`
-
-For architecture-specific APKs:
-
-```bash
-flutter build apk --release --split-per-abi
-```
-
-Configure dedicated release signing before distributing the application publicly.
-
-## Testing
-
-```bash
-flutter analyze
-flutter test
-```
-
-The repository includes unit and widget tests. Use an isolated Firebase test project or the Firebase Emulator Suite for backend security and integration testing.
+For a separate Firebase project, enable Email/Password authentication and Cloud Firestore, configure the app with FlutterFire, and review the repository's Firestore security rules before deployment. Keep private credentials out of version control.
 
 ## Privacy and security
 
 Servora is designed around authenticated access, role and ownership checks, validated job transitions, restricted access to private contact and location details, and consent-based sharing of completed-work photos.
 
-## Current limitations
+## Future enhancements
 
-- Shared database operations require an internet connection.
-- Activity notifications are generated within the app; remote push notifications are not part of the current implementation.
-- Emergency mechanic requests are not a dedicated emergency dispatch service.
-- Integrated payments, scalable media storage and production security verification remain areas for future development.
+- Integrated online payments
+- Remote push notifications
+- Scalable media storage
+- Enhanced recommendation capabilities
 
 ## Contributing
 
-Feature improvements, bug reports and feedback are welcome. Create a feature branch from `development`, run the relevant checks and submit a pull request targeting `development`.
-
-See the [issue tracker](https://github.com/Dhanika24/servora/issues) for reporting issues.
+Feedback, bug reports and improvements are welcome through the [GitHub issue tracker](https://github.com/Dhanika24/servora/issues).
 
 ---
 
