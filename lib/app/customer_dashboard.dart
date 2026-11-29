@@ -47,6 +47,13 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     _openMainTab(context, _ServoraTab.jobs, const JobList(provider: false));
   }
 
+  void openJob(String jobId) {
+    go(
+      context,
+      Job(id: jobId),
+    );
+  }
+
   Widget sectionHeader(
     String title, {
     String? actionLabel,
@@ -169,37 +176,56 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     );
   }
 
+  Widget activeSection(Widget content) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        sectionHeader(
+          'Active requests',
+          actionLabel: 'View all',
+          onPressed: openJobs,
+        ),
+        const SizedBox(height: 10),
+        content,
+      ],
+    );
+  }
+
   Widget activeRequests() {
     return StreamBuilder<QuerySnapshot<RowData>>(
       stream: jobStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const Icon(Icons.cloud_off_outlined),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Unable to load your requests.',
-                    textAlign: TextAlign.center,
-                  ),
-                  TextButton(
-                    onPressed: openJobs,
-                    child: const Text('Open my jobs'),
-                  ),
-                ],
+          return activeSection(
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    const Icon(Icons.cloud_off_outlined),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Unable to load your requests.',
+                      textAlign: TextAlign.center,
+                    ),
+                    TextButton(
+                      onPressed: openJobs,
+                      child: const Text('Open my jobs'),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         }
 
         if (!snapshot.hasData) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: LinearProgressIndicator(),
+          return activeSection(
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: LinearProgressIndicator(),
+              ),
             ),
           );
         }
@@ -220,36 +246,53 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
           return result == 0 ? a.id.compareTo(b.id) : result;
         });
 
-        if (jobs.isEmpty && !snapshot.data!.metadata.isFromCache) {
-          return emptyRequests();
-        }
+        final isFromCache = snapshot.data!.metadata.isFromCache;
+
+        final activityJobs = jobs
+            .map(
+              (job) => MapEntry<String, RowData>(
+                job.id,
+                job.data(),
+              ),
+            )
+            .toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (snapshot.data!.metadata.isFromCache)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Showing saved requests.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+            CustomerDashboardActivity(
+              jobs: activityJobs,
+              isFromCache: isFromCache,
+              onOpenJob: openJob,
+              onViewAll: openJobs,
+            ),
+            if (jobs.isNotEmpty || !isFromCache) ...[
+              const SizedBox(height: 18),
+              activeSection(
+                jobs.isEmpty
+                    ? emptyRequests()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final job in jobs.take(2))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: CustomerRequestCard(
+                                key: ValueKey(job.id),
+                                jobId: job.id,
+                                job: job.data(),
+                              ),
+                            ),
+                          if (jobs.length > 2)
+                            Text(
+                              'Showing 2 of ${jobs.length} active requests',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
               ),
-            for (final job in jobs.take(2))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: CustomerRequestCard(
-                  key: ValueKey(job.id),
-                  jobId: job.id,
-                  job: job.data(),
-                ),
-              ),
-            if (jobs.length > 2)
-              Text(
-                'Showing 2 of ${jobs.length} active requests',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+            ],
           ],
         );
       },
@@ -310,18 +353,322 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                 const SizedBox(height: 10),
                 serviceGrid(),
                 const SizedBox(height: 18),
-                sectionHeader(
-                  'Active requests',
-                  actionLabel: 'View all',
-                  onPressed: openJobs,
-                ),
-                const SizedBox(height: 10),
                 activeRequests(),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class CustomerDashboardActivity extends StatelessWidget {
+  final List<MapEntry<String, RowData>> jobs;
+  final bool isFromCache;
+  final ValueChanged<String> onOpenJob;
+  final VoidCallback onViewAll;
+
+  const CustomerDashboardActivity({
+    required this.jobs,
+    required this.isFromCache,
+    required this.onOpenJob,
+    required this.onViewAll,
+    super.key,
+  });
+
+  int countStatus(String status) {
+    return jobs.where((job) {
+      return job.value['status'] == status;
+    }).length;
+  }
+
+  Widget activityTile(
+    BuildContext context, {
+    required String label,
+    required String status,
+    required IconData icon,
+    required Color background,
+    required Color foreground,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: foreground,
+                size: 22,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${countStatus(status)}',
+              key: ValueKey('customer-activity-count-$status'),
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget activitySummary(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+
+        final columns = width < 280 || scale > 1.5 ? 1 : 2;
+
+        const spacing = 10.0;
+
+        final tileWidth = (width - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            SizedBox(
+              width: tileWidth,
+              child: activityTile(
+                context,
+                label: 'Open requests',
+                status: 'open',
+                icon: Icons.assignment_outlined,
+                background: colors.primaryContainer,
+                foreground: colors.onPrimaryContainer,
+              ),
+            ),
+            SizedBox(
+              width: tileWidth,
+              child: activityTile(
+                context,
+                label: 'Booked',
+                status: 'booked',
+                icon: Icons.event_available_outlined,
+                background: colors.secondaryContainer,
+                foreground: colors.onSecondaryContainer,
+              ),
+            ),
+            SizedBox(
+              width: tileWidth,
+              child: activityTile(
+                context,
+                label: 'In progress',
+                status: 'in progress',
+                icon: Icons.handyman_outlined,
+                background: colors.secondaryContainer,
+                foreground: colors.onSecondaryContainer,
+              ),
+            ),
+            SizedBox(
+              width: tileWidth,
+              child: activityTile(
+                context,
+                label: 'Awaiting review',
+                status: 'awaiting review',
+                icon: Icons.star_outline_rounded,
+                background: colors.tertiaryContainer,
+                foreground: colors.onTertiaryContainer,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget cachedEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 40,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No requests in saved data',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Connect to the internet to check your latest requests.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: onViewAll,
+              child: const Text('Open my jobs'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget pendingReviews(
+    BuildContext context,
+    List<MapEntry<String, RowData>> reviews,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final count = reviews.length;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.notifications_active_outlined,
+                    color: colors.onTertiaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Requires your attention',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isFromCache
+                  ? count == 1
+                      ? 'Saved data shows 1 job awaiting your review.'
+                      : 'Saved data shows $count jobs awaiting your review.'
+                  : count == 1
+                      ? 'You have 1 job awaiting your review.'
+                      : 'You have $count jobs awaiting your review.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final review in reviews.take(2)) ...[
+              const Divider(),
+              ListTile(
+                key: ValueKey('customer-pending-review-${review.key}'),
+                contentPadding: EdgeInsets.zero,
+                leading: ServiceCategoryIcon(
+                  category: review.value['category']?.toString() ?? 'Service',
+                  size: 40,
+                ),
+                title: Text(
+                  review.value['title']?.toString() ?? 'Service request',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: const Text('Awaiting your review'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => onOpenJob(review.key),
+              ),
+            ],
+            if (count > 2) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Showing 2 of $count jobs awaiting review',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton(
+                onPressed: onViewAll,
+                child: const Text('View all jobs'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final reviews = jobs.where((job) {
+      return job.value['status'] == 'awaiting review';
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Your activity',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 10),
+        if (isFromCache && jobs.isEmpty)
+          cachedEmptyState(context)
+        else ...[
+          if (isFromCache) ...[
+            Text(
+              'Showing saved requests.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+          ],
+          activitySummary(context),
+          if (reviews.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            pendingReviews(context, reviews),
+          ],
+        ],
+      ],
     );
   }
 }
