@@ -14,6 +14,20 @@ class _Editor extends State<Editor> {
   late final String id;
   bool busy = false;
   final ctrls = <String, TextEditingController>{};
+
+  bool get reviewReady {
+    final rating = d['stars'];
+    final feedback = (d['feedback'] ?? '').toString().trim();
+
+    return rating is num &&
+        rating.isFinite &&
+        rating >= 1 &&
+        rating <= 5 &&
+        rating == rating.round() &&
+        feedback.isNotEmpty &&
+        feedback.length <= 500;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -22,7 +36,8 @@ class _Editor extends State<Editor> {
       'available': true,
       'stars': 5,
       'consent': false,
-      ...?widget.initial
+      ...?widget.initial,
+      if (widget.mode == 'review') 'stars': 0,
     };
     id = widget.jobId ?? db.collection('jobs').doc().id;
   }
@@ -50,6 +65,10 @@ class _Editor extends State<Editor> {
       ),
     );
 
+    final reviewFeedback = widget.mode == 'review' && key == 'feedback';
+
+    final feedbackLength = reviewFeedback ? ctrl.text.trim().length : 0;
+
     return TextField(
       controller: ctrl,
       enabled: !busy,
@@ -70,11 +89,16 @@ class _Editor extends State<Editor> {
         hintText: hint,
         alignLabelWithHint: lines > 1,
         prefixIcon: icon == null ? null : Icon(icon),
+        helperText: reviewFeedback ? 'Required. Maximum 500 characters.' : null,
+        counterText: reviewFeedback ? '$feedbackLength/500' : null,
+        errorText: reviewFeedback && feedbackLength > 500
+            ? 'Feedback cannot exceed 500 characters.'
+            : null,
       ),
       onChanged: (v) {
         final value = number ? num.tryParse(v) : v;
 
-        if (key == 'lat' || key == 'lng') {
+        if (key == 'lat' || key == 'lng' || reviewFeedback) {
           setState(() => d[key] = value);
         } else {
           d[key] = value;
@@ -208,7 +232,8 @@ class _Editor extends State<Editor> {
       2 => 'Poor',
       3 => 'Satisfactory',
       4 => 'Good',
-      _ => 'Excellent',
+      5 => 'Excellent',
+      _ => 'Select a rating',
     };
 
     return Column(
@@ -238,7 +263,7 @@ class _Editor extends State<Editor> {
         ),
         const SizedBox(height: 8),
         Text(
-          '$rating / 5 - $label',
+          rating == 0 ? label : '$rating / 5 - $label',
           style: Theme.of(context).textTheme.titleMedium,
         ),
       ],
@@ -761,6 +786,8 @@ class _Editor extends State<Editor> {
         formSection(
           title: 'Rate your experience',
           icon: Icons.star_outline_rounded,
+          description:
+              'Choose a rating that reflects your experience and provide feedback.',
           children: [
             ratingSelector(),
             field(
@@ -787,10 +814,18 @@ class _Editor extends State<Editor> {
                     }),
           ),
         ),
+        if (!reviewReady && !busy)
+          Text(
+            'Select a rating and enter valid feedback to continue.',
+            textAlign: TextAlign.center,
+            style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(c).colorScheme.onSurfaceVariant,
+                ),
+          ),
       ],
       const SizedBox(height: 6),
       FilledButton.icon(
-        onPressed: busy
+        onPressed: busy || (mode == 'review' && !reviewReady)
             ? null
             : () => run(() async {
                   FocusScope.of(c).unfocus();
