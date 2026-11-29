@@ -1,3 +1,4 @@
+
 part of '../../main.dart';
 
 final appPreferences = AppPreferences();
@@ -69,23 +70,29 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
   bool saving = false;
 
   Future<void> changeTheme(ThemeMode mode) async {
-    if (saving) return;
+    if (saving || appPreferences.themeMode.value == mode) {
+      return;
+    }
 
     setState(() => saving = true);
 
-    await handle(context, () async {
-      await appPreferences.setTheme(mode);
-    });
-
-    if (mounted) {
-      setState(() => saving = false);
+    try {
+      await handle(context, () async {
+        await appPreferences.setTheme(mode);
+      });
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+      }
     }
   }
 
   Widget previewPanel(bool dark, IconData icon) {
-    final background = dark ? const Color(0xFF152620) : const Color(0xFFF3F8F5);
+    final background =
+        dark ? const Color(0xFF152620) : const Color(0xFFF3F8F5);
 
-    final foreground = dark ? const Color(0xFF91E4C8) : const Color(0xFF006B59);
+    final foreground =
+        dark ? const Color(0xFF91E4C8) : const Color(0xFF006B59);
 
     return Container(
       padding: const EdgeInsets.all(5),
@@ -194,7 +201,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             active ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
             color: active ? colors.primary : colors.onSurfaceVariant,
           ),
-          onTap: saving ? null : () => changeTheme(mode),
+          onTap: saving || active ? null : () => changeTheme(mode),
         ),
       ),
     );
