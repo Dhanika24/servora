@@ -635,6 +635,49 @@ class _EditDisplayNameState extends State<EditDisplayName> {
   late final TextEditingController nameController;
 
   bool busy = false;
+  bool discardDialogOpen = false;
+
+  bool get hasUnsavedChanges =>
+      nameController.text != widget.currentName;
+
+  Future<void> confirmDiscard() async {
+    if (!mounted || busy || discardDialogOpen || !hasUnsavedChanges) {
+      return;
+    }
+
+    discardDialogOpen = true;
+
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Discard unsaved changes?'),
+          content: const Text(
+            'Your display name changes have not been saved.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Discard changes'),
+            ),
+          ],
+        ),
+      );
+
+      if (discard == true &&
+          mounted &&
+          !busy &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } finally {
+      discardDialogOpen = false;
+    }
+  }
 
   @override
   void initState() {
@@ -739,42 +782,61 @@ class _EditDisplayNameState extends State<EditDisplayName> {
 
   @override
   Widget build(BuildContext context) {
-    return page('Edit profile', [
-      const Icon(
-        Icons.manage_accounts_outlined,
-        size: 72,
-        color: ink,
-      ),
-      const Text(
-        'Personal information',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
+    return PopScope<Object?>(
+      canPop: !busy && !hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop || busy) return;
+        await confirmDiscard();
+      },
+      child: page('Edit profile', [
+        const Icon(
+          Icons.manage_accounts_outlined,
+          size: 72,
+          color: ink,
         ),
-      ),
-      TextField(
-        controller: nameController,
-        enabled: !busy,
-        maxLength: 80,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        decoration: const InputDecoration(
-          labelText: 'Display name',
-          prefixIcon: Icon(Icons.person_outline),
+        const Text(
+          'Personal information',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        onSubmitted: (_) => saveName(),
-      ),
-      const Text(
-        'Your updated name will be used for future '
-        'service requests and quotations.',
-      ),
-      FilledButton.icon(
-        onPressed: busy ? null : saveName,
-        icon: const Icon(Icons.save_outlined),
-        label: Text(
-          busy ? 'Saving...' : 'Save changes',
+        TextField(
+          controller: nameController,
+          enabled: !busy,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Display name',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => saveName(),
         ),
-      ),
-    ]);
+        const Text(
+          'Your updated name will be used for future '
+          'service requests and quotations.',
+        ),
+        if (hasUnsavedChanges && !busy)
+          Text(
+            'You have unsaved changes.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        if (busy)
+          const LinearProgressIndicator(
+            semanticsLabel: 'Saving profile changes',
+          ),
+        FilledButton.icon(
+          onPressed: busy ? null : saveName,
+          icon: const Icon(Icons.save_outlined),
+          label: Text(
+            busy ? 'Saving...' : 'Save changes',
+          ),
+        ),
+      ]),
+    );
   }
 }
