@@ -108,14 +108,35 @@ class Login extends StatefulWidget {
 
 class _Login extends State<Login> {
   String email = '';
-  String password = '';
+
+  final passwordController = TextEditingController();
 
   bool signup = false;
   bool busy = false;
   bool hidePassword = true;
 
+  @override
+  void dispose() {
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  void switchAccountMode() {
+    if (busy) return;
+
+    FocusScope.of(context).unfocus();
+    passwordController.clear();
+
+    setState(() {
+      signup = !signup;
+      hidePassword = true;
+    });
+  }
+
   Future<void> submit() async {
     if (busy) return;
+
+    final password = passwordController.text;
 
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -200,6 +221,7 @@ class _Login extends State<Login> {
               onChanged: (value) => email = value.trim(),
             ),
             TextField(
+              controller: passwordController,
               enabled: !busy,
               obscureText: hidePassword,
               autocorrect: false,
@@ -226,7 +248,6 @@ class _Login extends State<Login> {
                   ),
                 ),
               ),
-              onChanged: (value) => password = value,
               onSubmitted: (_) => submit(),
             ),
             if (!signup)
@@ -274,12 +295,7 @@ class _Login extends State<Login> {
         ),
         const SizedBox(height: 8),
         OutlinedButton(
-          onPressed: busy
-              ? null
-              : () => setState(() {
-                    signup = !signup;
-                    hidePassword = true;
-                  }),
+          onPressed: busy ? null : switchAccountMode,
           child: Text(
             signup ? 'Sign in instead' : 'Create an account',
           ),
