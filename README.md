@@ -115,19 +115,6 @@ servora/
 └── pubspec.yaml
 ```
 
-## Getting started
-
-Install Flutter, Git, the Android SDK and a compatible JDK (Java 17). Connect an Android device or start an emulator.
-
-```bash
-git clone -b development https://github.com/Dhanika24/servora.git
-cd servora
-flutter pub get
-flutter run
-```
-
-For a separate Firebase project, enable Email/Password authentication and Cloud Firestore, configure the app with FlutterFire, and review the repository's Firestore security rules before deployment. Keep private credentials out of version control.
-
 ## Privacy and security
 
 Servora is designed around authenticated access, role and ownership checks, validated job transitions, restricted access to private contact and location details, and consent-based sharing of completed-work photos.
