@@ -225,6 +225,11 @@ class _JobListState extends State<JobList> {
   String search = '';
   bool newestFirst = true;
 
+  final TextEditingController customerSearchController =
+      TextEditingController();
+
+  int customerFilterResetRevision = 0;
+
   late final Stream<QuerySnapshot<RowData>> jobStream;
 
   final statusOptions = const [
@@ -247,7 +252,27 @@ class _JobListState extends State<JobList> {
           widget.provider ? 'assigned' : 'owner',
           isEqualTo: uid,
         )
-        .snapshots();
+        .snapshots(includeMetadataChanges: !widget.provider);
+  }
+
+  @override
+  void dispose() {
+    customerSearchController.dispose();
+    super.dispose();
+  }
+
+  void clearCustomerFilters() {
+    if (widget.provider) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    customerSearchController.clear();
+
+    setState(() {
+      search = '';
+      statusFilter = 'All jobs';
+      categoryFilter = 'All services';
+      customerFilterResetRevision++;
+    });
   }
 
   num latestActivity(RowData job) {
@@ -609,7 +634,12 @@ class _JobListState extends State<JobList> {
               summaryCard('Completed', completed),
             ],
           ),
+          if (!widget.provider && snapshot.data!.metadata.isFromCache)
+            const Text(
+              'Showing saved job history.',
+            ),
           TextField(
+            controller: widget.provider ? null : customerSearchController,
             decoration: const InputDecoration(
               labelText: 'Search jobs',
               prefixIcon: Icon(Icons.search),
@@ -635,14 +665,27 @@ class _JobListState extends State<JobList> {
                   ),
             ],
           ),
-          select(
-            'Service category',
-            categoryFilter,
-            ['All services', ...categories],
-            (value) {
-              setState(() => categoryFilter = value);
-            },
-          ),
+          if (widget.provider)
+            select(
+              'Service category',
+              categoryFilter,
+              ['All services', ...categories],
+              (value) {
+                setState(() => categoryFilter = value);
+              },
+            )
+          else
+            KeyedSubtree(
+              key: ValueKey(customerFilterResetRevision),
+              child: select(
+                'Service category',
+                categoryFilter,
+                ['All services', ...categories],
+                (value) {
+                  setState(() => categoryFilter = value);
+                },
+              ),
+            ),
           OutlinedButton.icon(
             onPressed: () {
               setState(() {
@@ -657,7 +700,13 @@ class _JobListState extends State<JobList> {
           Text(
             '${visible.length} matching jobs',
           ),
-          if (visible.isEmpty)
+          if (visible.isEmpty && !widget.provider)
+            CustomerJobHistoryEmptyState(
+              hasJobs: jobs.isNotEmpty,
+              isFromCache: snapshot.data!.metadata.isFromCache,
+              onClearFilters: clearCustomerFilters,
+            ),
+          if (visible.isEmpty && widget.provider)
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -677,6 +726,75 @@ class _JobListState extends State<JobList> {
           for (final job in visible) historyCard(job.id, job.data()),
         ]);
       },
+    );
+  }
+}
+
+class CustomerJobHistoryEmptyState extends StatelessWidget {
+  final bool hasJobs;
+  final bool isFromCache;
+  final VoidCallback onClearFilters;
+
+  const CustomerJobHistoryEmptyState({
+    required this.hasJobs,
+    required this.isFromCache,
+    required this.onClearFilters,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final title = hasJobs
+        ? 'No matching jobs found'
+        : isFromCache
+            ? 'No requests in saved data'
+            : 'No service requests yet';
+
+    final description = hasJobs
+        ? 'Try a different search or clear your filters.'
+        : isFromCache
+            ? 'Connect to the internet to check for your latest requests.'
+            : 'Your service requests will appear here once you create them.';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              hasJobs ? Icons.search_off_rounded : Icons.history_rounded,
+              size: 48,
+              color: colors.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            if (hasJobs) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onClearFilters,
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: const Text('Clear filters'),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
