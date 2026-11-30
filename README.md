@@ -1,30 +1,135 @@
 # Servora
-Group 50 · SE303.3 Mobile Application Development · NSBM Green University
 
-Servora helps a customer choose a local professional. A provider can quote, complete work and earn a performance level. The Android client uses Flutter and the shared backend uses Firebase. Open docs/ten-days.md for the team schedule and docs/team-work-allocation.md for member assignments and branch names. The independent browser walkthrough in dist/ uses sample data on one browser.
+<p align="center">
+  <img src="assets/branding/app_icon.png" alt="Servora app icon" width="120">
+</p>
 
-## Run the Android app
-1. Install Flutter stable with Dart 3.6 or newer, Android Studio, Android SDK, Python 3, Node.js 22, Firebase CLI and FlutterFire CLI. Run `flutter doctor`, resolve Android toolchain issues and start an emulator or connect a phone.
-2. From this repository run `python scripts/android_setup.py` (use python3 on Linux/macOS). This generates the Android runner with package lk.group50.servora, adds permissions and installs Flutter dependencies. Commit the generated Android runner and pubspec.lock as a team.
-3. In the team's Firebase project enable Email/Password sign-in, create a Cloud Firestore database in Native mode and create the default Storage bucket. Deploying Cloud Functions and using Storage may require the team project to have billing enabled. Choose the team project before deploying.
-4. Run `firebase login`, then `flutterfire configure --project=YOUR_PROJECT_ID --platforms=android`. Choose the generated Android package. Confirm android/app/google-services.json exists and that FlutterFire configured the Google services Gradle plugin. Android reads the default Firebase configuration at startup. If FlutterFire offers to replace firebase.json, retain the repository's firestore, storage and functions entries.
-5. Run `npm --prefix functions install`, then `firebase deploy --project YOUR_PROJECT_ID --only functions,firestore:rules,storage`. Commit the generated functions/package-lock.json.
-6. Run `flutter analyze`, `flutter run` and repeat on a second device or emulator. Use separate email accounts for the customer and provider. Run `flutter build apk --debug` for a demo APK. A working network is required.
-7. Providers first save a service profile with a matching category and availability. Customers can use GPS or type the same town and coordinates. For GPS testing on an emulator, set a location in Extended Controls. Notifications require a Google Play-enabled device/emulator and permission. Tap Enable job notifications again after a token change. The demo stores one active token per account.
+<h3 align="center">Trusted services, simplified.</h3>
 
-## Reproduce the assessed flow
-Create two providers in one category with different rates, experience and coordinates. Set each to available. A customer posts a task, opens it from My jobs, changes ranking priorities and compares two professionals. Both providers submit a quote. The customer chooses one. The assigned provider starts and submits the work result. The customer confirms, rates and explicitly permits any result image for the portfolio. Reopen both accounts to verify history, portfolio and benefits. Repeat with Emergency mechanic, declining GPS and entering coordinates manually. Rotate the device and test invalid amounts, unavailable providers and a second acceptance from another device.
+<p align="center">Discover local professionals, compare quotations and manage everyday services — all in one place.</p>
 
-## Repository handoff
-From the extracted repository with GitHub CLI authenticated under the intended owner, run:
-```sh
-gh auth login
-gh repo create servora --private --source=. --remote=github --push
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart">
+  <img src="https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black" alt="Firebase">
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
+</p>
+
+## About Servora
+
+Servora is a mobile service marketplace that connects customers with local service professionals. Customers can discover providers, request services, compare quotations and track jobs, while providers can manage their work, showcase completed projects and earn performance-based rewards.
+
+### Service categories
+
+Plumbing · Electrical · Painting · Carpentry · Masonry · Gardening · Cleaning · Mechanics
+
+## Features
+
+| For customers | For service providers |
+| --- | --- |
+| Discover and compare local professionals | Create and manage a professional profile |
+| Create requests with budgets, photos and locations | Discover relevant service requests |
+| Receive and compare quotations | Submit and manage quotations |
+| Explore personalized provider recommendations | Manage assigned jobs and availability |
+| Track job progress and service history | Showcase completed work in a portfolio |
+| Review completed services | Track rewards, ranks and estimated earnings |
+| Manage personal account and preferences | Manage service categories and rates |
+
+Additional features include role-specific dashboards, light and dark themes, account recovery, GPS-assisted location entry, in-app activity notifications and phone or WhatsApp contact options.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Request a service] --> B[Compare quotations]
+    B --> C[Select a provider]
+    C --> D[Track the job]
+    D --> E[Review completed work]
+    E --> F[Rewards and portfolio]
 ```
-Invite the other five members and all evaluators, or set the visibility agreed by the group. Verify evaluator access independently. Each member clones the GitHub repository under their own account, creates a feature branch and opens pull requests with their own commits. The starter commit is AI-assisted setup. Document each student's actual work, GitHub username and evidence in the report.
 
-## Implementation map
-- lib/main.dart contains the Flutter screens, device integrations and content-based recommendation.
-- functions/index.js validates roles and state in Firestore transactions. functions/workflow.js defines transitions, points and benefits. Run node --test functions/workflow.test.js.
-- firestore.rules and storage.rules control direct client access. Only the backend writes job state, quotes, completed work and points.
-- docs/design.md defines the data model, ranking and checks. docs/ten-days.md maps the proposal to a ten-day integration and assessment plan.
+## Intelligent recommendations
+
+Servora ranks providers using an explainable weighted scoring system that considers budget fit, estimated quality, customer feedback, reliability, completion time, proximity, experience and provider rank.
+
+Customers can adjust their priorities to find providers that better match their needs. The recommendation engine uses weighted rules and similarity-based rating estimates rather than a trained machine-learning model. The final selection always remains with the customer.
+
+## Provider rewards
+
+Providers earn points for completed and reviewed jobs, positive ratings, timely completion and quick quotation responses.
+
+| Rank | Points | Service charge |
+| --- | ---: | ---: |
+| Bronze | 0–49 | 10% |
+| Silver | 50–119 | 8% |
+| Gold | 120+ | 5% |
+
+Earnings and service charges are recorded estimates; Servora does not currently process payments or transfer money.
+
+## Technology stack
+
+| Component | Technology |
+| --- | --- |
+| Mobile application | Flutter, Dart, Material Design |
+| Authentication | Firebase Authentication |
+| Database | Cloud Firestore |
+| Data access | Firestore transactions and security rules |
+| Location | Geolocator |
+| Media | Image Picker |
+| External communication | URL Launcher |
+| Local preferences | Shared Preferences |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI[Flutter UI] --> F[Feature modules]
+    F --> R[Command repository]
+    F --> S[Recommendation and reward services]
+    R --> A[Firebase Authentication]
+    R --> DB[Cloud Firestore]
+    DB --> SEC[Security rules]
+    F --> DEV[Location, media and communication]
+    F --> P[Local preferences]
+```
+
+### Project structure
+
+```text
+servora/
+├── android/             # Native Android configuration
+├── assets/branding/      # App icon and splash branding
+├── lib/
+│   ├── app/             # Application shell, themes and branding
+│   ├── core/            # Shared widgets and utilities
+│   ├── features/        # Application feature modules
+│   ├── models/          # Data models
+│   ├── repositories/    # Data access and commands
+│   ├── services/        # Recommendation and reward logic
+│   ├── strategies/      # Recommendation strategies
+│   ├── firebase_options.dart
+│   └── main.dart
+├── test/                # Test suite
+├── firebase.json
+├── firestore.rules
+└── pubspec.yaml
+```
+
+## Privacy and security
+
+Servora is designed around authenticated access, role and ownership checks, validated job transitions, restricted access to private contact and location details, and consent-based sharing of completed-work photos.
+
+## Future enhancements
+
+- Integrated online payments
+- Remote push notifications
+- Scalable media storage
+- Enhanced recommendation capabilities
+
+## Contributing
+
+Feedback, bug reports and improvements are welcome through the [GitHub issue tracker](https://github.com/Dhanika24/servora/issues).
+
+---
+
+<p align="center"><strong>Servora — Trusted services, simplified.</strong></p>
