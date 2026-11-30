@@ -1,0 +1,6 @@
+# Preserve cross-platform Gradle Wrapper compatibility.
+/android/gradlew text eol=lf
+/android/gradlew.bat text eol=crlf
+
+# Preserve the binary Gradle Wrapper JAR.
+/android/gradle/wrapper/gradle-wrapper.jar -text
