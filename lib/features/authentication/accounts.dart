@@ -1,4 +1,3 @@
-
 part of '../../main.dart';
 
 String normalizePhone(String input) {
@@ -110,14 +109,17 @@ class _Login extends State<Login> {
   String email = '';
 
   final passwordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
 
   bool signup = false;
   bool busy = false;
   bool hidePassword = true;
+  bool hideConfirmPassword = true;
 
   @override
   void dispose() {
     passwordController.dispose();
+    confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -126,10 +128,12 @@ class _Login extends State<Login> {
 
     FocusScope.of(context).unfocus();
     passwordController.clear();
+    confirmPasswordController.clear();
 
     setState(() {
       signup = !signup;
       hidePassword = true;
+      hideConfirmPassword = true;
     });
   }
 
@@ -160,6 +164,15 @@ class _Login extends State<Login> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Use a password with at least 8 characters.'),
+        ),
+      );
+      return;
+    }
+
+    if (signup && confirmPasswordController.text != password) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Passwords do not match.'),
         ),
       );
       return;
@@ -226,7 +239,8 @@ class _Login extends State<Login> {
               obscureText: hidePassword,
               autocorrect: false,
               enableSuggestions: false,
-              textInputAction: TextInputAction.done,
+              textInputAction:
+                  signup ? TextInputAction.next : TextInputAction.done,
               autofillHints: [
                 signup ? AutofillHints.newPassword : AutofillHints.password,
               ],
@@ -248,8 +262,38 @@ class _Login extends State<Login> {
                   ),
                 ),
               ),
-              onSubmitted: (_) => submit(),
+              onSubmitted: signup ? null : (_) => submit(),
             ),
+            if (signup)
+              TextField(
+                controller: confirmPasswordController,
+                enabled: !busy,
+                obscureText: hideConfirmPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: InputDecoration(
+                  labelText: 'Confirm password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    tooltip: hideConfirmPassword
+                        ? 'Show confirmation password'
+                        : 'Hide confirmation password',
+                    onPressed: busy
+                        ? null
+                        : () => setState(
+                              () => hideConfirmPassword = !hideConfirmPassword,
+                            ),
+                    icon: Icon(
+                      hideConfirmPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                  ),
+                ),
+                onSubmitted: (_) => submit(),
+              ),
             if (!signup)
               Align(
                 alignment: Alignment.centerRight,
