@@ -208,6 +208,9 @@ class _AccountSecurityState extends State<AccountSecurity> {
       obscureText: !visible,
       autocorrect: false,
       enableSuggestions: false,
+      onChanged: widget.changeEmail
+          ? null
+          : (_) => setState(() {}),
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: const Icon(Icons.lock_outline),
@@ -215,8 +218,139 @@ class _AccountSecurityState extends State<AccountSecurity> {
           tooltip: visible ? 'Hide password' : 'Show password',
           onPressed: busy ? null : toggle,
           icon: Icon(
-            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            visible
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget passwordRequirement(
+    String label,
+    bool satisfied,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      label: '$label: ${satisfied ? 'Met' : 'Not met'}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Icon(
+              satisfied
+                  ? Icons.check_circle_outline
+                  : Icons.radio_button_unchecked,
+              size: 20,
+              color: satisfied
+                  ? colors.primary
+                  : colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: satisfied
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                  fontWeight: satisfied
+                      ? FontWeight.w600
+                      : FontWeight.normal,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget passwordFeedback() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final password = newPassword.text;
+    final confirmation = confirmPassword.text;
+
+    final lengthValid = password.length >= 8;
+
+    final differentPassword =
+        currentPassword.text.isNotEmpty &&
+        password.isNotEmpty &&
+        password != currentPassword.text;
+
+    final passwordsMatch =
+        password.isNotEmpty &&
+        confirmation.isNotEmpty &&
+        password == confirmation;
+
+    final allValid =
+        lengthValid && differentPassword && passwordsMatch;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.security_outlined,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Password requirements',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            passwordRequirement(
+              'At least 8 characters',
+              lengthValid,
+            ),
+            passwordRequirement(
+              'Different from your current password',
+              differentPassword,
+            ),
+            passwordRequirement(
+              'Both new passwords match',
+              passwordsMatch,
+            ),
+            const Divider(height: 24),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                allValid
+                    ? 'All password requirements met.'
+                    : 'Complete the requirements above.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: allValid
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'For better security, use a long, unique password '
+              'or passphrase that you do not use on other accounts.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -230,7 +364,9 @@ class _AccountSecurityState extends State<AccountSecurity> {
       widget.changeEmail ? 'Change email' : 'Change password',
       [
         Icon(
-          widget.changeEmail ? Icons.email_outlined : Icons.security_outlined,
+          widget.changeEmail
+              ? Icons.email_outlined
+              : Icons.security_outlined,
           size: 72,
           color: ink,
         ),
@@ -285,10 +421,7 @@ class _AccountSecurityState extends State<AccountSecurity> {
               () => showConfirm = !showConfirm,
             ),
           ),
-          const Text(
-            'Your new password must contain at least '
-            '8 characters.',
-          ),
+          passwordFeedback(),
         ],
         FilledButton.icon(
           onPressed: busy ? null : saveChanges,
